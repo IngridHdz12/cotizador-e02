@@ -8,8 +8,10 @@ cotizar(Embarque, error(Id, Motivo)) :-
     rechazo(Embarque, Motivo),
     !.
 
-cotizar(embarque(Id, PesoKg, DistanciaKm, Tipo, Puente, _, _),
+cotizar(Embarque,
         ok(Id, cotizacion(FleteBruto, Descuento, Flete, CuotaPuente, Recargo, AjusteMinimo, Total))) :-
+    Embarque = embarque(Id, PesoKg, DistanciaKm, Tipo, Puente, _, _),
+    \+ rechazo(Embarque, _),
     tarifa_km(TarifaKm),
     FleteBruto is DistanciaKm * TarifaKm,
     calcular_descuento(PesoKg, FleteBruto, Descuento),
@@ -91,20 +93,25 @@ resumen(Embarques, resumen(Cotizados, Rechazados, Total, [comercio_mundial-Total
 % Caso base: lista vacia
 procesar_lote([], 0, [], 0, 0, 0).
 
-% Caso recursivo 1: embarque cotizado con exito
+% Caso recursivo: evalua Resultado sin pre-unificar y acumula en orden de llegada
 procesar_lote([Embarque | Resto], Cotizados, Rechazados, Total, TotalCM, TotalCol) :-
-    cotizar(Embarque, ok(_, cotizacion(_, _, _, _, _, _, TotalEmb))),
-    !,
-    Embarque = embarque(_, _, _, _, Puente, _, _),
-    procesar_lote(Resto, CotResto, Rechazados, TotResto, CM_Resto, Col_Resto),
+    cotizar(Embarque, Resultado),
+    procesar_lote(Resto, CotResto, RechResto, TotResto, CM_Resto, Col_Resto),
+    acumular_resultado(Resultado, Embarque, CotResto, RechResto, TotResto, CM_Resto, Col_Resto,
+                       Cotizados, Rechazados, Total, TotalCM, TotalCol).
+
+acumular_resultado(ok(_, cotizacion(_, _, _, _, _, _, TotalEmb)),
+                   embarque(_, _, _, _, Puente, _, _),
+                   CotResto, RechResto, TotResto, CM_Resto, Col_Resto,
+                   Cotizados, RechResto, Total, TotalCM, TotalCol) :-
     Cotizados is CotResto + 1,
     Total is TotResto + TotalEmb,
     acumular_puente(Puente, TotalEmb, CM_Resto, Col_Resto, TotalCM, TotalCol).
 
-% Caso recursivo 2: embarque rechazado (mantiene orden de llegada)
-procesar_lote([Embarque | Resto], Cotizados, [Id-Motivo | RechResto], Total, TotalCM, TotalCol) :-
-    cotizar(Embarque, error(Id, Motivo)),
-    procesar_lote(Resto, Cotizados, RechResto, Total, TotalCM, TotalCol).
+acumular_resultado(error(Id, Motivo),
+                   _,
+                   CotResto, RechResto, TotResto, CM_Resto, Col_Resto,
+                   CotResto, [Id-Motivo | RechResto], TotResto, CM_Resto, Col_Resto).
 
 acumular_puente(comercio_mundial, Monto, CM, Col, NuevoCM, Col) :-
     NuevoCM is CM + Monto.
