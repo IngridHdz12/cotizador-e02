@@ -1,17 +1,29 @@
 defmodule Cotizador.Contador do
-  @moduledoc "Contador de práctica con una actualización perdida."
+  @moduledoc "Contador cuyo total pertenece a un único proceso."
+
+  use GenServer
+
   def nuevo do
-    tabla = :ets.new(__MODULE__, [:set, :public])
-    :ets.insert(tabla, {:total, 0})
-    tabla
+    {:ok, pid} = GenServer.start_link(__MODULE__, 0)
+    pid
   end
 
-  def total(tabla), do: :ets.lookup_element(tabla, :total, 2)
+  def total(contador), do: GenServer.call(contador, :total)
 
-  def incrementar(tabla, despues_de_leer \\ fn -> :ok end) do
-    actual = total(tabla)
+  def incrementar(contador, despues_de_leer \\ fn -> :ok end) do
     despues_de_leer.()
-    :ets.insert(tabla, {:total, actual + 1})
-    :ok
+    GenServer.call(contador, :incrementar)
+  end
+
+  @impl true
+  def init(total_inicial), do: {:ok, total_inicial}
+
+  @impl true
+  def handle_call(:total, _origen, total) do
+    {:reply, total, total}
+  end
+
+  def handle_call(:incrementar, _origen, total) do
+    {:reply, :ok, total + 1}
   end
 end
