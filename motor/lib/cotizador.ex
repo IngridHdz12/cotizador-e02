@@ -125,6 +125,12 @@ defmodule Cotizador do
   def resumen(lote, reglas) do
     lote
     |> Enum.map(fn embarque -> {embarque, cotizar(embarque, reglas)} end)
+    |> resumir_resultados()
+  end
+
+  @doc "Acumula los pares de embarque y resultado en orden de entrada."
+  def resumir_resultados(resultados) do
+    resultados
     |> Enum.reduce(
       %{
         cotizados: 0,
